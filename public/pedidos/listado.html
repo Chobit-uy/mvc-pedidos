@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Listado de Pedidos — MVC Pedidos</title>
+  <link rel="stylesheet" href="/css/mvc.css" />
+  <style>
+    .page-wrap { padding: 16px 20px 40px; max-width: 1200px; margin: 0 auto; }
+
+    /* Filters card */
+    .filters-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 18px; margin-bottom: 16px; }
+    .filters-grid { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 10px; align-items: end; }
+    @media (max-width: 700px) { .filters-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 440px) { .filters-grid { grid-template-columns: 1fr; } }
+
+    .estado-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .chip {
+      padding: 4px 11px; border-radius: 20px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-muted);
+      font-size: 0.74rem; font-weight: 600; cursor: pointer; font-family: inherit;
+      transition: all .15s;
+    }
+    .chip.on { background: var(--mvc-blue); color: #fff; border-color: var(--mvc-blue); }
+    .chip.on.est-en_preparacion    { background: var(--color-warning); border-color: var(--color-warning); }
+    .chip.on.est-listo             { background: var(--color-success); border-color: var(--color-success); }
+    .chip.on.est-facturado         { background: var(--color-purple);  border-color: var(--color-purple); }
+    .chip.on.est-en_ruta           { background: var(--color-info);    border-color: var(--color-info); }
+    .chip.on.est-entregado         { background: #059669; border-color: #059669; }
+    .chip.on.est-cancelado         { background: #6b7280; border-color: #6b7280; }
+    .chip.on.est-requiere_revision { background: var(--color-yellow);  border-color: var(--color-yellow); color: #111; }
+
+    /* Table */
+    .results-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .results-count { font-size: 0.82rem; color: var(--text-muted); }
+
+    .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+
+    .no-data { text-align: center; padding: 50px 20px; color: var(--text-muted); }
+
+    /* Pagination */
+    .pagination { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 14px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+    .page-btn { padding: 5px 11px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.8rem; cursor: pointer; font-family: inherit; font-weight: 600; transition: all .15s; min-width: 34px; }
+    .page-btn.active { background: var(--mvc-blue); color: #fff; border-color: var(--mvc-blue); }
+    .page-btn:hover:not(.active) { background: var(--surface2); }
+    .page-btn:disabled { opacity: 0.4; cursor: default; }
+
+    /* Detail modal extras */
+    .detail-section { margin-bottom: 18px; }
+    .detail-section h4 { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin-bottom: 8px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; }
+    .detail-field { font-size: 0.85rem; }
+    .detail-field .label { font-weight: 600; color: var(--text-muted); font-size: 0.72rem; display: block; margin-bottom: 1px; }
+    .detail-field .val { color: var(--text); }
+    .items-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .items-table th { padding: 7px 10px; text-align: left; background: var(--surface2); font-size: .7rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+    .items-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    .stock-ok { color: var(--color-success); font-weight: 700; }
+    .stock-no { color: var(--color-danger); font-weight: 700; }
+    .evento-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .82rem; }
+    .evento-row:last-child { border-bottom: none; }
+    .evento-time { color: var(--text-muted); font-size: .7rem; white-space: nowrap; margin-top: 2px; }
+    .evento-desc { flex: 1; }
+    .evento-user { font-size: .7rem; color: var(--mvc-blue); }
+
+    /* Export */
+    .export-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .8rem; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; transition: background .15s; }
+    .export-btn:hover { background: var(--border); }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-brand">📦 <span>MVC</span> Pedidos</div>
+  <div class="navbar-divider"></div>
+  <a href="/deposito"        class="nav-link nav-desktop">📦 Depósito</a>
+  <a href="/facturacion"     class="nav-link nav-desktop">🧾 Facturación</a>
+  <a href="/logistica"       class="nav-link nav-desktop">🚚 Logística</a>
+  <a href="/pedidos/listado" class="nav-link nav-desktop active">📋 Listado</a>
+  <a href="/pedidos/nuevo"   class="nav-link nav-desktop">✏️ Nuevo</a>
+  <div class="navbar-end">
+    <button class="hamburger" id="hamburger" aria-label="Menú" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <button class="dark-btn" id="dark-btn">🌙</button>
+  </div>
+</nav>
+<div class="nav-mobile" id="nav-mobile">
+  <a href="/deposito"        class="nav-mobile-link">📦 Depósito</a>
+  <a href="/facturacion"     class="nav-mobile-link">🧾 Facturación</a>
+  <a href="/logistica"       class="nav-mobile-link">🚚 Logística</a>
+  <div class="nav-mobile-divider"></div>
+  <a href="/pedidos/listado" class="nav-mobile-link active">📋 Listado</a>
+  <a href="/pedidos/nuevo"   class="nav-mobile-link">✏️ Nuevo</a>
+</div>
+
+<div class="page-wrap">
+  <div class="section-header" style="margin-bottom:14px">
+    <div>
+      <div class="page-title">📋 Todos los Pedidos</div>
+      <div class="page-sub">Historial completo con filtros por estado, fecha y origen</div>
+    </div>
+    <a href="/pedidos/nuevo" class="btn btn-primary">✏️ Nuevo pedido</a>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-card">
+    <div class="filters-grid">
+      <div>
+        <label class="form-label">Buscar cliente</label>
+        <input type="search" class="form-control" id="q" placeholder="Nombre o teléfono..." />
+      </div>
+      <div>
+        <label class="form-label">Origen</label>
+        <select class="form-control" id="f-origen">
+          <option value="">Todos los orígenes</option>
+          <option value="whatsapp_directo">💬 WhatsApp directo</option>
+          <option value="mercadolibre">🛒 MercadoLibre</option>
+          <option value="manual">✏️ Manual</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Desde</label>
+        <input type="date" class="form-control" id="f-desde" />
+      </div>
+      <div>
+        <label class="form-label">Hasta</label>
+        <input type="date" class="form-control" id="f-hasta" />
+      </div>
+    </div>
+    <div class="estado-chips" id="estado-chips">
+      <button class="chip on" data-e="">Todos</button>
+      <button class="chip est-recibido" data-e="recibido">Recibido</button>
+      <button class="chip est-en_preparacion" data-e="en_preparacion">En preparación</button>
+      <button class="chip est-listo" data-e="listo">Listo</button>
+      <button class="chip est-facturado" data-e="facturado">Facturado</button>
+      <button class="chip est-en_ruta" data-e="en_ruta">En ruta</button>
+      <button class="chip est-entregado" data-e="entregado">Entregado</button>
+      <button class="chip est-requiere_revision" data-e="requiere_revision">⚠ Revisión</button>
+      <button class="chip est-cancelado" data-e="cancelado">Cancelado</button>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results-header">
+    <div class="results-count" id="results-count">Cargando...</div>
+    <button class="export-btn" onclick="exportCSV()">⬇ Exportar CSV</button>
+  </div>
+
+  <div class="table-card">
+    <div class="table-wrap">
+      <table id="main-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Fecha / Hora</th>
+            <th>Cliente</th>
+            <th>Origen</th>
+            <th>Ítems</th>
+            <th>Estado</th>
+            <th>Notas</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <tr><td colspan="7" class="no-data">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<!-- Detail modal -->
+<div id="detail-modal" style="display:none">
+  <div class="modal-backdrop" onclick="closeDetail()">
+    <div class="modal" style="max-width:660px" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="modal-title">Pedido #—</h3>
+        <div class="flex gap-2">
+          <span id="modal-estado-badge"></span>
+          <button class="btn btn-ghost btn-sm" onclick="closeDetail()">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="modal-body">Cargando...</div>
+      <div class="modal-footer">
+        <div class="flex gap-2 flex-wrap" id="modal-actions"></div>
+        <button class="btn btn-outline" onclick="closeDetail()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-root"></div>
+
+<script>
+// === Dark mode ===
+const dark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+if (localStorage.dark === '1') document.documentElement.setAttribute('data-theme', 'dark');
+document.getElementById('dark-btn').textContent = dark() ? '☀️' : '🌙';
+document.getElementById('dark-btn').onclick = () => {
+  document.documentElement.setAttribute('data-theme', dark() ? '' : 'dark');
+  localStorage.dark = dark() ? '1' : '0';
+  document.getElementById('dark-btn').textContent = dark() ? '☀️' : '🌙';
+};
+
+// === State ===
+const PAGE_SIZE = 50;
+const S = { all: [], filtered: [], page: 1, estadoFiltro: '', autoOpen: null };
+
+const ESTADO_LABEL = {
+  recibido:'Recibido', en_preparacion:'En preparación', listo:'Listo',
+  facturado:'Facturado', en_ruta:'En ruta', entregado:'Entregado',
+  cancelado:'Cancelado', requiere_revision:'⚠ Revisión'
+};
+const ORIGEN_ICON  = { whatsapp_directo:'💬', mercadolibre:'🛒', manual:'✏️' };
+const ORIGEN_LABEL = { whatsapp_directo:'WhatsApp', mercadolibre:'MercadoLibre', manual:'Manual' };
+
+function fmt(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-UY',{day:'2-digit',month:'2-digit',year:'2-digit'}) + ' ' +
+         d.toLocaleTimeString('es-UY',{hour:'2-digit',minute:'2-digit'});
+}
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+// === Filters ===
+document.getElementById('estado-chips').querySelectorAll('.chip').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#estado-chips .chip').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    S.estadoFiltro = b.dataset.e;
+    S.page = 1;
+    applyFilters();
+  };
+});
+
+['q','f-origen','f-desde','f-hasta'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { S.page = 1; applyFilters(); });
+  document.getElementById(id).addEventListener('change', () => { S.page = 1; applyFilters(); });
+});
+
+function applyFilters() {
+  const q      = document.getElementById('q').value.toLowerCase();
+  const origen = document.getElementById('f-origen').value;
+  const desde  = document.getElementById('f-desde').value;
+  const hasta  = document.getElementById('f-hasta').value;
+
+  S.filtered = S.all.filter(p => {
+    if (S.estadoFiltro && p.estado !== S.estadoFiltro) return false;
+    if (origen && p.origen !== origen) return false;
+    if (q && !((p.cliente_nombre||'').toLowerCase().includes(q) || (p.cliente_telefono||'').includes(q))) return false;
+    if (desde && p.created_at < desde) return false;
+    if (hasta && p.created_at.slice(0,10) > hasta) return false;
+    return true;
+  });
+  renderTable();
+}
+
+function renderTable() {
+  const total  = S.filtered.length;
+  const start  = (S.page - 1) * PAGE_SIZE;
+  const page   = S.filtered.slice(start, start + PAGE_SIZE);
+
+  document.getElementById('results-count').textContent =
+    `${total} pedido${total !== 1 ? 's' : ''} encontrado${total !== 1 ? 's' : ''}`;
+
+  const tbody = document.getElementById('table-body');
+  if (!page.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="no-data">No hay pedidos con estos filtros</td></tr>`;
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = page.map(p => `
+    <tr onclick="openDetail(${p.id})">
+      <td><strong>#${p.id}</strong></td>
+      <td><span style="white-space:nowrap">${fmt(p.created_at)}</span></td>
+      <td>
+        <div style="font-weight:600">${esc(p.cliente_nombre||'—')}</div>
+        <div class="text-muted text-xs">${esc(p.cliente_telefono||'')}</div>
+      </td>
+      <td><span class="origen-badge origen-${p.origen}">${ORIGEN_ICON[p.origen]||''} ${ORIGEN_LABEL[p.origen]||p.origen}</span></td>
+      <td>
+        <div class="text-sm truncate" style="max-width:200px">${esc((p.items_resumen||'').replace(/,/g,' ·'))}</div>
+        ${p.items_sin_stock > 0 ? `<div class="text-xs" style="color:var(--color-danger)">⚠ ${p.items_sin_stock} sin stock</div>` : ''}
+      </td>
+      <td><span class="estado-badge estado-${p.estado}">${ESTADO_LABEL[p.estado]||p.estado}</span></td>
+      <td class="text-muted text-xs">${esc(p.notas||'')}</td>
+    </tr>`).join('');
+
+  // Pagination
+  const pages = Math.ceil(total / PAGE_SIZE);
+  if (pages <= 1) { document.getElementById('pagination').innerHTML = ''; return; }
+  const pagesHTML = [];
+  pagesHTML.push(`<button class="page-btn" onclick="goPage(${S.page-1})" ${S.page===1?'disabled':''}>‹</button>`);
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || (i >= S.page-2 && i <= S.page+2)) {
+      pagesHTML.push(`<button class="page-btn ${i===S.page?'active':''}" onclick="goPage(${i})">${i}</button>`);
+    } else if (i === S.page-3 || i === S.page+3) {
+      pagesHTML.push(`<span style="color:var(--text-muted)">…</span>`);
+    }
+  }
+  pagesHTML.push(`<button class="page-btn" onclick="goPage(${S.page+1})" ${S.page===pages?'disabled':''}>›</button>`);
+  document.getElementById('pagination').innerHTML = pagesHTML.join('');
+}
+
+function goPage(p) {
+  const pages = Math.ceil(S.filtered.length / PAGE_SIZE);
+  if (p < 1 || p > pages) return;
+  S.page = p;
+  renderTable();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// === Detail modal ===
+async function openDetail(id) {
+  document.getElementById('detail-modal').style.display = '';
+  document.getElementById('modal-title').textContent = `Pedido #${id}`;
+  document.getElementById('modal-body').textContent = 'Cargando...';
+  document.getElementById('modal-estado-badge').innerHTML = '';
+  document.getElementById('modal-actions').innerHTML = '';
+
+  try {
+    const r = await fetch(`/api/pedidos/${id}`);
+    const d = await r.json();
+    const p = d.pedido;
+    const items = d.items || [];
+    const eventos = d.eventos || [];
+
+    document.getElementById('modal-title').textContent = `Pedido #${p.id} — ${p.cliente_nombre||'Sin nombre'}`;
+    document.getElementById('modal-estado-badge').innerHTML = `<span class="estado-badge estado-${p.estado}">${ESTADO_LABEL[p.estado]||p.estado}</span>`;
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="detail-section">
+        <h4>Datos del cliente</h4>
+        <div class="detail-grid">
+          <div class="detail-field"><span class="label">Nombre</span><span class="val">${esc(p.cliente_nombre||'—')}</span></div>
+          <div class="detail-field"><span class="label">Teléfono</span><span class="val">${esc(p.cliente_telefono||'—')}</span></div>
+          <div class="detail-field"><span class="label">Origen</span><span class="val">${ORIGEN_LABEL[p.origen]||p.origen}</span></div>
+          <div class="detail-field"><span class="label">Fecha</span><span class="val">${fmt(p.created_at)}</span></div>
+          ${p.ml_orden_id ? `<div class="detail-field"><span class="label">Orden ML</span><span class="val">#${esc(p.ml_orden_id)}</span></div>` : ''}
+          ${p.erp_pedido_id ? `<div class="detail-field"><span class="label">ID ERP</span><span class="val">${esc(p.erp_pedido_id)}</span></div>` : ''}
+        </div>
+        ${p.notas ? `<div class="mt-2" style="background:var(--surface2);border-radius:var(--radius-sm);padding:8px 12px;font-size:.83rem;color:var(--color-warning)">📝 ${esc(p.notas)}</div>` : ''}
+        ${p.mensaje_original ? `<div class="mt-2" style="background:var(--surface2);border-radius:var(--radius-sm);padding:8px 12px;font-size:.78rem;color:var(--text-muted);font-style:italic">"${esc(p.mensaje_original)}"</div>` : ''}
+      </div>
+
+      <div class="detail-section">
+        <h4>Ítems del pedido</h4>
+        <table class="items-table">
+          <thead><tr><th>Descripción</th><th>Cant.</th><th>Código</th><th>Precio</th><th>Stock</th></tr></thead>
+          <tbody>
+            ${items.map(i => `
+              <tr>
+                <td>${esc(i.descripcion||'—')}</td>
+                <td>${i.cantidad_solicitada||'—'} ${esc(i.unidad||'')}</td>
+                <td class="text-muted">${esc(i.codigo_articulo||'—')}</td>
+                <td>${i.precio_unitario ? '$ '+Number(i.precio_unitario).toLocaleString('es-UY') : '—'}</td>
+                <td>${i.disponible_stock === 1 ? '<span class="stock-ok">✓</span>' : i.disponible_stock === 0 ? '<span class="stock-no">✗</span>' : '—'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="detail-section">
+        <h4>Historial</h4>
+        ${eventos.length ? eventos.map(e => `
+          <div class="evento-row">
+            <div class="evento-time">${fmt(e.created_at)}</div>
+            <div class="evento-desc">
+              <span class="estado-badge estado-${e.tipo}" style="font-size:.68rem;margin-right:5px">${esc(e.tipo)}</span>
+              ${esc(e.descripcion||'')}
+            </div>
+            <div class="evento-user">${esc(e.usuario||'sistema')}</div>
+          </div>`).join('') : '<div class="text-muted text-sm">Sin eventos</div>'}
+      </div>`;
+
+    // Actions by state
+    const actions = document.getElementById('modal-actions');
+    const btnCambiar = (label, estado, cls) =>
+      `<button class="btn ${cls}" onclick="modalCambiarEstado(${p.id},'${estado}')">${label}</button>`;
+
+    if (p.estado === 'recibido' || p.estado === 'requiere_revision')
+      actions.innerHTML = btnCambiar('▶ Preparar', 'en_preparacion', 'btn-warning') + btnCambiar('✕ Cancelar', 'cancelado', 'btn-danger');
+    else if (p.estado === 'en_preparacion')
+      actions.innerHTML = btnCambiar('✓ Marcar listo', 'listo', 'btn-success');
+    else if (p.estado === 'listo')
+      actions.innerHTML = btnCambiar('🧾 Facturado', 'facturado', 'btn-purple');
+    else if (p.estado === 'facturado')
+      actions.innerHTML = btnCambiar('🚚 En ruta', 'en_ruta', 'btn-cyan');
+    else if (p.estado === 'en_ruta')
+      actions.innerHTML = btnCambiar('✓ Entregado', 'entregado', 'btn-success');
+
+  } catch { document.getElementById('modal-body').textContent = 'Error al cargar el pedido.'; }
+}
+
+async function modalCambiarEstado(id, estado) {
+  try {
+    const r = await fetch(`/api/pedidos/${id}/estado`, {
+      method:'PATCH', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ estado, usuario: 'operador' })
+    });
+    if (!r.ok) throw new Error();
+    toast('Estado actualizado', 'ok');
+    closeDetail();
+    await loadAll();
+  } catch { toast('Error al actualizar', 'error'); }
+}
+
+function closeDetail() { document.getElementById('detail-modal').style.display = 'none'; }
+
+// === Load all ===
+async function loadAll() {
+  try {
+    const r = await fetch('/api/pedidos?limit=500');
+    const d = await r.json();
+    S.all = d.pedidos || [];
+    applyFilters();
+  } catch { document.getElementById('results-count').textContent = 'Error al cargar pedidos'; }
+}
+
+// === Export CSV ===
+function exportCSV() {
+  const cols = ['id','created_at','cliente_nombre','cliente_telefono','origen','estado','notas','ml_orden_id','erp_pedido_id'];
+  const header = cols.join(',');
+  const rows = S.filtered.map(p => cols.map(c => `"${String(p[c]||'').replace(/"/g,'""')}"`).join(','));
+  const blob = new Blob([header + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `pedidos_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// === Toast ===
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-root').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// === Init ===
+// Pre-fill today's date range
+const today = new Date().toISOString().slice(0,10);
+const monthAgo = new Date(Date.now() - 30*86400000).toISOString().slice(0,10);
+document.getElementById('f-desde').value = monthAgo;
+document.getElementById('f-hasta').value = today;
+
+loadAll();
+
+// Auto-open if ?id= in URL
+const urlId = new URLSearchParams(location.search).get('id');
+if (urlId) setTimeout(() => openDetail(Number(urlId)), 800);
+</script>
+<script src="/js/nav.js"></script>
+</body>
+</html>

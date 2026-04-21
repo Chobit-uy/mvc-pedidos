@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Depósito — MVC Pedidos</title>
+  <link rel="stylesheet" href="/css/mvc.css" />
+  <style>
+    .page-wrap { padding: 16px 20px 32px; }
+
+    /* Kanban */
+    .kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+    @media (max-width: 900px) { .kanban { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .kanban { grid-template-columns: 1fr; } }
+
+    .col-wrap { display: flex; flex-direction: column; gap: 10px; }
+    .col-head {
+      border-radius: 10px; padding: 11px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.82rem; font-weight: 700;
+    }
+    .col-head.recibido    { background: #dbeafe; color: #1e40af; }
+    .col-head.preparacion { background: #ffedd5; color: #9a3412; }
+    .col-head.listo       { background: #dcfce7; color: #14532d; }
+    [data-theme="dark"] .col-head.recibido    { background: #1e3a5f; color: #93c5fd; }
+    [data-theme="dark"] .col-head.preparacion { background: #431407; color: #fdba74; }
+    [data-theme="dark"] .col-head.listo       { background: #14532d; color: #86efac; }
+
+    .col-count {
+      background: var(--surface); color: var(--text);
+      border-radius: 20px; padding: 1px 9px; font-size: 0.75rem; font-weight: 700;
+    }
+    .col-body { display: flex; flex-direction: column; gap: 8px; min-height: 80px; }
+
+    /* Order cards */
+    .ocard {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow-sm);
+      overflow: hidden; transition: box-shadow .2s;
+    }
+    .ocard:hover { box-shadow: var(--shadow); }
+    .ocard-top { padding: 11px 13px 8px; display: flex; gap: 10px; }
+    .ocard-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 1px; }
+    .ocard-info { flex: 1; min-width: 0; }
+    .ocard-name { font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ocard-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+    .ocard-time { font-size: 0.72rem; color: var(--text-muted); }
+
+    .ocard-items { padding: 0 13px 8px; font-size: 0.8rem; color: var(--text-sub); line-height: 1.55; }
+    .ocard-items .item { display: flex; align-items: flex-start; gap: 4px; }
+    .item-dot { margin-top: 6px; width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+    .item-dot.ok { background: var(--color-success); }
+    .item-dot.no { background: var(--color-danger); }
+
+    .ocard-notas { padding: 0 13px 8px; font-size: 0.76rem; color: var(--color-warning); font-style: italic; }
+
+    .ocard-actions {
+      padding: 8px 12px 10px;
+      border-top: 1px solid var(--border);
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .ocard-actions .btn { flex: 1; min-width: 70px; font-size: 0.75rem; padding: 7px 8px; min-height: 34px; }
+
+    /* Empty column */
+    .col-empty { text-align: center; padding: 28px 10px; color: var(--text-muted); font-size: 0.82rem; }
+
+    /* Filters bar */
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .search-wrap { position: relative; }
+    .search-wrap .form-control { padding-left: 32px; min-width: 200px; }
+    .search-wrap .search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.85rem; pointer-events: none; }
+
+    .filter-chip {
+      padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-muted);
+      font-size: 0.76rem; font-weight: 600; cursor: pointer; font-family: inherit;
+      transition: all .15s;
+    }
+    .filter-chip.on { background: var(--mvc-blue); color: #fff; border-color: var(--mvc-blue); }
+
+    /* Live indicator */
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .live-dot.off { background: var(--text-muted); animation: none; }
+
+    /* Problema modal context */
+    .problema-form { display: flex; flex-direction: column; gap: 12px; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-brand">📦 <span>MVC</span> Pedidos</div>
+  <div class="navbar-divider"></div>
+  <a href="/deposito"        class="nav-link nav-desktop active">📦 Depósito</a>
+  <a href="/facturacion"     class="nav-link nav-desktop">🧾 Facturación</a>
+  <a href="/logistica"       class="nav-link nav-desktop">🚚 Logística</a>
+  <a href="/pedidos/listado" class="nav-link nav-desktop">📋 Listado</a>
+  <a href="/pedidos/nuevo"   class="nav-link nav-desktop">✏️ Nuevo</a>
+  <div class="navbar-end">
+    <div class="flex items-center gap-2" style="font-size:.75rem;color:rgba(255,255,255,.6)">
+      <div class="live-dot" id="live-dot"></div>
+      <span id="live-txt" class="nav-desktop">En vivo</span>
+    </div>
+    <button class="hamburger" id="hamburger" aria-label="Menú" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <button class="dark-btn" id="dark-btn">🌙</button>
+  </div>
+</nav>
+<div class="nav-mobile" id="nav-mobile">
+  <a href="/deposito"        class="nav-mobile-link active">📦 Depósito</a>
+  <a href="/facturacion"     class="nav-mobile-link">🧾 Facturación</a>
+  <a href="/logistica"       class="nav-mobile-link">🚚 Logística</a>
+  <div class="nav-mobile-divider"></div>
+  <a href="/pedidos/listado" class="nav-mobile-link">📋 Listado</a>
+  <a href="/pedidos/nuevo"   class="nav-mobile-link">✏️ Nuevo</a>
+</div>
+
+<!-- Workflow strip — muestra los 3 contactos manuales eliminados -->
+<div class="workflow-strip" id="wf-strip">
+  <div class="wf-step" id="wf-recibido">
+    <div class="dot"></div>
+    <div><span>Recibido</span><span class="wf-role">Grupo WA</span></div>
+  </div>
+  <div class="wf-arrow">›</div>
+  <div class="wf-step" id="wf-preparacion">
+    <div class="dot"></div>
+    <div><span>Preparación</span><span class="wf-role">Depósito</span></div>
+  </div>
+  <div class="wf-arrow">›</div>
+  <div class="wf-step" id="wf-listo">
+    <div class="dot"></div>
+    <div><span>Listo</span><span class="wf-role">Depósito</span></div>
+  </div>
+  <div class="wf-arrow">›</div>
+  <div class="wf-step" id="wf-facturado">
+    <div class="dot"></div>
+    <div><span>Facturado</span><span class="wf-role">Facturación</span></div>
+  </div>
+  <div class="wf-arrow">›</div>
+  <div class="wf-step" id="wf-ruta">
+    <div class="dot"></div>
+    <div><span>En ruta</span><span class="wf-role">Logística</span></div>
+  </div>
+  <div class="wf-arrow">›</div>
+  <div class="wf-step" id="wf-entregado">
+    <div class="dot"></div>
+    <div><span>Entregado</span><span class="wf-role">Logística</span></div>
+  </div>
+</div>
+
+<div class="page-wrap">
+  <!-- Stats + filtros -->
+  <div class="section-header">
+    <div>
+      <div class="page-title">Monitor de Depósito</div>
+      <div class="page-sub" id="stats-sub">Cargando...</div>
+    </div>
+    <div class="filters">
+      <div class="search-wrap">
+        <span class="search-ico">🔍</span>
+        <input type="search" class="form-control" id="search" placeholder="Buscar cliente..." style="max-width:200px" />
+      </div>
+      <button class="filter-chip on" data-f="all">Todos</button>
+      <button class="filter-chip" data-f="recibido">Recibidos</button>
+      <button class="filter-chip" data-f="requiere_revision">⚠ Revisión</button>
+      <a href="/pedidos/listado" class="btn btn-outline btn-sm hide-mobile">Ver listado completo →</a>
+    </div>
+  </div>
+
+  <!-- Stat cards -->
+  <div class="stat-grid" id="stat-grid"></div>
+
+  <!-- Kanban -->
+  <div class="kanban" id="kanban">
+    <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)">Cargando pedidos...</div>
+  </div>
+</div>
+
+<!-- Modal problema -->
+<div id="problema-modal" style="display:none">
+  <div class="modal-backdrop" onclick="closeProblema()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3>⚠️ Reportar problema</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeProblema()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="problema-form">
+          <div>
+            <label class="form-label">Descripción del problema</label>
+            <textarea id="problema-txt" class="form-control" placeholder="Ej: falta stock del ítem 2, artículo dañado, dirección incorrecta..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeProblema()">Cancelar</button>
+        <button class="btn btn-warning" onclick="confirmarProblema()">Reportar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-root"></div>
+
+<script>
+// === Dark mode ===
+const dark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+if (localStorage.dark === '1') document.documentElement.setAttribute('data-theme', 'dark');
+document.getElementById('dark-btn').textContent = dark() ? '☀️' : '🌙';
+document.getElementById('dark-btn').onclick = () => {
+  document.documentElement.setAttribute('data-theme', dark() ? '' : 'dark');
+  localStorage.dark = dark() ? '1' : '0';
+  document.getElementById('dark-btn').textContent = dark() ? '☀️' : '🌙';
+};
+
+// === State ===
+const S = { pedidos: [], filtro: 'all', q: '', lastTs: null, problemaId: null };
+
+// === Filters ===
+document.querySelectorAll('.filter-chip').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.filter-chip').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  S.filtro = b.dataset.f;
+  render();
+});
+document.getElementById('search').oninput = e => { S.q = e.target.value.toLowerCase(); render(); };
+
+// === Helpers ===
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function ago(iso) {
+  const s = Math.floor((Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return `hace ${s}s`;
+  if (s < 3600) return `hace ${Math.floor(s/60)}min`;
+  if (s < 86400) return `hace ${Math.floor(s/3600)}h`;
+  return new Date(iso).toLocaleDateString('es-UY', {day:'2-digit',month:'2-digit'});
+}
+const ORIGEN_ICON = { whatsapp_directo:'💬', mercadolibre:'🛒', manual:'✏️' };
+const ORIGEN_LABEL = { whatsapp_directo:'WhatsApp', mercadolibre:'MercadoLibre', manual:'Manual' };
+
+function renderCard(p) {
+  const items = p.items_resumen
+    ? p.items_resumen.split(', ').map(i => {
+        const sinStock = p.items_sin_stock > 0;
+        return `<div class="item"><div class="item-dot ${sinStock?'no':'ok'}"></div><span>${esc(i)}</span></div>`;
+      }).join('')
+    : '<span class="text-muted">—</span>';
+
+  const notas = p.notas ? `<div class="ocard-notas">📝 ${esc(p.notas)}</div>` : '';
+  const isRev = p.estado === 'requiere_revision';
+
+  let actions = '';
+  if (p.estado === 'recibido' || isRev) {
+    actions = `
+      <button class="btn btn-warning" onclick="event.stopPropagation();cambiarEstado(${p.id},'en_preparacion')">▶ Preparar</button>
+      <button class="btn btn-outline" onclick="event.stopPropagation();abrirProblema(${p.id})">⚠ Problema</button>
+      <button class="btn btn-danger" onclick="event.stopPropagation();cambiarEstado(${p.id},'cancelado')">✕</button>`;
+  } else if (p.estado === 'en_preparacion') {
+    actions = `
+      <button class="btn btn-success" onclick="event.stopPropagation();cambiarEstado(${p.id},'listo')">✓ Listo</button>
+      <button class="btn btn-outline" onclick="event.stopPropagation();abrirProblema(${p.id})">⚠ Problema</button>`;
+  } else if (p.estado === 'listo') {
+    actions = `<button class="btn btn-outline btn-sm" style="color:var(--color-purple);border-color:var(--color-purple)" onclick="event.stopPropagation();location.href='/facturacion'">→ A facturación</button>`;
+  }
+
+  return `
+    <div class="ocard" onclick="verDetalle(${p.id})">
+      <div class="ocard-top">
+        <div class="ocard-icon">${ORIGEN_ICON[p.origen]||'📦'}</div>
+        <div class="ocard-info">
+          <div class="ocard-name">${esc(p.cliente_nombre||'Sin nombre')}</div>
+          <div class="ocard-meta">
+            <span class="ocard-time">${ago(p.created_at)}</span>
+            <span class="origen-badge origen-${p.origen}">${ORIGEN_LABEL[p.origen]||p.origen}</span>
+            ${isRev ? '<span class="estado-badge estado-requiere_revision">⚠ Revisión</span>' : ''}
+          </div>
+        </div>
+      </div>
+      <div class="ocard-items">${items}</div>
+      ${notas}
+      <div class="ocard-actions">${actions}</div>
+    </div>`;
+}
+
+function render() {
+  const list = S.pedidos.filter(p => {
+    if (S.filtro !== 'all' && p.estado !== S.filtro) return false;
+    if (S.q && !((p.cliente_nombre||'').toLowerCase().includes(S.q) || (p.cliente_telefono||'').includes(S.q))) return false;
+    return true;
+  });
+
+  const recibidos   = list.filter(p => p.estado === 'recibido' || p.estado === 'requiere_revision');
+  const preparacion = list.filter(p => p.estado === 'en_preparacion');
+  const listos      = list.filter(p => p.estado === 'listo');
+
+  if (S.filtro !== 'all') {
+    document.getElementById('kanban').innerHTML =
+      list.length
+        ? `<div style="grid-column:1/-1;display:flex;flex-direction:column;gap:8px;max-width:560px">${list.map(renderCard).join('')}</div>`
+        : `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)">Sin pedidos</div>`;
+    return;
+  }
+
+  const col = (title, cls, arr) => `
+    <div class="col-wrap">
+      <div class="col-head ${cls}">
+        <span>${title}</span>
+        <span class="col-count">${arr.length}</span>
+      </div>
+      <div class="col-body">
+        ${arr.length ? arr.map(renderCard).join('') : '<div class="col-empty">Sin pedidos pendientes</div>'}
+      </div>
+    </div>`;
+
+  document.getElementById('kanban').innerHTML =
+    col('📥 Recibidos', 'recibido', recibidos) +
+    col('⚙️ En Preparación', 'preparacion', preparacion) +
+    col('✅ Listos para despacho', 'listo', listos);
+}
+
+function renderStats(stats) {
+  const defs = [
+    { k:'recibido',          label:'Recibidos',    emoji:'📥', color:'var(--mvc-blue)' },
+    { k:'en_preparacion',    label:'Preparando',   emoji:'⚙️', color:'var(--color-warning)' },
+    { k:'listo',             label:'Listos',       emoji:'✅', color:'var(--color-success)' },
+    { k:'requiere_revision', label:'Revisión',     emoji:'⚠️', color:'var(--color-yellow)' },
+    { k:'facturado',         label:'Facturados',   emoji:'🧾', color:'var(--color-purple)' },
+    { k:'en_ruta',           label:'En ruta',      emoji:'🚚', color:'var(--color-info)' },
+  ];
+  document.getElementById('stat-grid').innerHTML = defs.map(d => `
+    <div class="stat-card">
+      <div class="stat-label">${d.emoji} ${d.label}</div>
+      <div class="stat-value" style="color:${d.color}">${stats[d.k]||0}</div>
+    </div>`).join('');
+
+  const total = Object.values(stats).reduce((a,b) => a + Number(b), 0);
+  document.getElementById('stats-sub').textContent = `${total} pedido${total !== 1 ? 's' : ''} activos hoy`;
+}
+
+// === Actions ===
+async function cambiarEstado(id, estado) {
+  try {
+    const r = await fetch(`/api/pedidos/${id}/estado`, {
+      method: 'PATCH', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ estado, usuario: 'deposito' })
+    });
+    if (!r.ok) throw new Error();
+    toast(`Estado: ${ESTADO_LABEL[estado] || estado}`, 'ok');
+    await poll();
+  } catch { toast('Error al actualizar', 'error'); }
+}
+
+const ESTADO_LABEL = {
+  recibido:'Recibido', en_preparacion:'En preparación', listo:'Listo',
+  facturado:'Facturado', en_ruta:'En ruta', entregado:'Entregado',
+  cancelado:'Cancelado', requiere_revision:'Requiere revisión'
+};
+
+function abrirProblema(id) { S.problemaId = id; document.getElementById('problema-modal').style.display=''; document.getElementById('problema-txt').value=''; }
+function closeProblema()   { document.getElementById('problema-modal').style.display='none'; S.problemaId = null; }
+async function confirmarProblema() {
+  const txt = document.getElementById('problema-txt').value.trim();
+  if (!txt) return;
+  await cambiarEstado(S.problemaId, 'requiere_revision');
+  closeProblema();
+}
+
+function verDetalle(id) { window.location.href = `/pedidos/listado?id=${id}`; }
+
+// === Polling ===
+async function poll() {
+  try {
+    const r = await fetch('/api/pedidos-poll');
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    S.pedidos = d.pedidos || [];
+    renderStats(d.stats || {});
+    render();
+    document.getElementById('live-dot').className = 'live-dot';
+    document.getElementById('live-txt').textContent = 'En vivo';
+    S.lastTs = d.last_updated;
+  } catch {
+    document.getElementById('live-dot').className = 'live-dot off';
+    document.getElementById('live-txt').textContent = 'Sin conexión';
+  }
+}
+
+// === Toast ===
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-root').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+poll();
+setInterval(poll, 5000);
+</script>
+<script src="/js/nav.js"></script>
+</body>
+</html>
