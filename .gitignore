@@ -1,8 +1,10 @@
 node_modules/
 dist/
+.next/
 .env
 data/
 *.db
 *.db-shm
 *.db-wal
 .vercel/
+

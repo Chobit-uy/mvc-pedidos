@@ -2,7 +2,7 @@
 // Uso: npm run seed
 
 import 'dotenv/config';
-import { getDb, initDb } from '../src/db/database';
+import { getDb, initDb } from '../lib/db/client';
 
 const PEDIDOS_DEMO = [
   // ── RECIBIDOS (5) ─────────────────────────────────────────────────────────

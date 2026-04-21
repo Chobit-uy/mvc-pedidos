@@ -1,23 +1,7 @@
 {
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/deposito",        "destination": "/api/index" },
-    { "source": "/facturacion",     "destination": "/api/index" },
-    { "source": "/logistica",       "destination": "/api/index" },
-    { "source": "/pedidos/listado", "destination": "/api/index" },
-    { "source": "/pedidos/nuevo",   "destination": "/api/index" }
-  ],
   "functions": {
-    "api/index.ts": { "maxDuration": 30 }
-  },
-  "headers": [
-    {
-      "source": "/api/(.*)",
-      "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,PATCH,OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type,X-API-Key,X-Webhook-Secret" }
-      ]
+    "app/api/**": {
+      "maxDuration": 30
     }
-  ]
+  }
 }
