@@ -62,16 +62,16 @@ const MOCK_CLIENTES = [
 ];
 
 // --- Helper HTTP real ---
-async function erpGet(path: string) {
+async function erpGet(path: string): Promise<any> {
   // TODO: validar con ATG — endpoint y autenticación real
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { Authorization: `Bearer ${API_KEY}` },
   });
   if (!res.ok) throw new Error(`ERP error ${res.status}: ${path}`);
-  return res.json();
+  return res.json() as Promise<any>;
 }
 
-async function erpPost(path: string, body: any) {
+async function erpPost(path: string, body: any): Promise<any> {
   // TODO: validar con ATG — endpoint y autenticación real
   const res = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',
@@ -79,7 +79,7 @@ async function erpPost(path: string, body: any) {
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`ERP error ${res.status}: ${path}`);
-  return res.json();
+  return res.json() as Promise<any>;
 }
 
 // --- API pública del servicio ---

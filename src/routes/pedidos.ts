@@ -36,9 +36,12 @@ router.get('/stats', async (_req: Request, res: Response) => {
 router.get('/', async (req: Request, res: Response) => {
   try {
     const db = getDb();
-    const { estado, origen, fecha, limit } = req.query as any;
+    const estado = req.query.estado ? String(req.query.estado) : undefined;
+    const origen = req.query.origen ? String(req.query.origen) : undefined;
+    const fecha  = req.query.fecha  ? String(req.query.fecha)  : undefined;
+    const limit  = req.query.limit  ? String(req.query.limit)  : undefined;
     let where = 'WHERE 1=1';
-    const params: any[] = [];
+    const params: string[] = [];
     if (estado) { where += ' AND p.estado = ?'; params.push(estado); }
     if (origen) { where += ' AND p.origen = ?'; params.push(origen); }
     if (fecha)  { where += ' AND date(p.created_at) = ?'; params.push(fecha); }
@@ -67,7 +70,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
   try {
     const db = getDb();
-    const { id } = req.params;
+    const id = String(req.params.id);
     const pedidoResult = await db.execute({ sql: 'SELECT * FROM pedidos WHERE id = ?', args: [id] });
     if (!pedidoResult.rows.length) {
       res.status(404).json({ error: 'Pedido no encontrado' });
@@ -90,7 +93,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 router.patch('/:id/estado', async (req: Request, res: Response) => {
   try {
     const db = getDb();
-    const { id } = req.params;
+    const id = String(req.params.id);
     const { estado, usuario } = req.body;
     if (!ESTADOS_VALIDOS.includes(estado)) {
       res.status(400).json({ error: 'Estado inválido', validos: ESTADOS_VALIDOS });
@@ -98,11 +101,11 @@ router.patch('/:id/estado', async (req: Request, res: Response) => {
     }
     await db.execute({
       sql: `UPDATE pedidos SET estado = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-      args: [estado, id],
+      args: [String(estado), id],
     });
     await db.execute({
       sql: `INSERT INTO pedido_eventos (pedido_id, tipo, descripcion, usuario) VALUES (?, 'estado_cambiado', ?, ?)`,
-      args: [id, `Estado cambiado a: ${estado}`, usuario || 'operador'],
+      args: [id, `Estado cambiado a: ${estado}`, String(usuario || 'operador')],
     });
     res.json({ ok: true, estado });
   } catch (err) {
@@ -179,7 +182,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.post('/:id/confirmar-cliente', async (req: Request, res: Response) => {
   try {
     const db = getDb();
-    const { id } = req.params;
+    const id = String(req.params.id);
     const pedidoResult = await db.execute({ sql: 'SELECT * FROM pedidos WHERE id = ?', args: [id] });
     if (!pedidoResult.rows.length) {
       res.status(404).json({ error: 'Pedido no encontrado' });
@@ -214,11 +217,11 @@ router.post('/:id/confirmar-cliente', async (req: Request, res: Response) => {
 router.patch('/:id/erp-id', async (req: Request, res: Response) => {
   try {
     const db = getDb();
-    const { id } = req.params;
+    const id = String(req.params.id);
     const { erp_pedido_id } = req.body;
     await db.execute({
       sql: `UPDATE pedidos SET erp_pedido_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-      args: [erp_pedido_id, id],
+      args: [String(erp_pedido_id), id],
     });
     await db.execute({
       sql: `INSERT INTO pedido_eventos (pedido_id, tipo, descripcion, usuario) VALUES (?, 'sincronizado_erp', ?, 'facturacion')`,
